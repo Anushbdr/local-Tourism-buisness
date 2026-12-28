@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account · Karnataka Trails</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="icon" href="assets/trails.svg">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="auth-wrapper">
+    <section class="auth-visual" style="background-image:linear-gradient(180deg, rgba(16,40,30,0.35), rgba(16,40,30,0.88)), url('assets/coorg.jpg');">
+      <span class="eyebrow" style="color:var(--color-gold-400);">Join the Community</span>
+      <h2>Explore Karnataka or welcome travellers.</h2>
+      <p>Register as a tourist to explore and request bookings, or as a business owner to list your resort, homestay, restaurant, or tour service.</p>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-card">
+        <h2>Create Account</h2>
+        <p class="text-sm text-muted">Choose your account type to get started.</p>
+
+        <div id="reg-error" class="form-error hidden" role="alert"></div>
+
+        <form id="register-form">
+          <div class="form-group">
+            <label class="form-label">I am joining as a</label>
+            <div class="role-selector">
+              <label class="role-option selected" id="opt-tourist">
+                <input type="radio" name="role" value="TOURIST" checked>
+                <strong>Tourist</strong>
+                <div class="text-xs text-muted">Discover &amp; book</div>
+              </label>
+              <label class="role-option" id="opt-owner">
+                <input type="radio" name="role" value="BUSINESS_OWNER">
+                <strong>Business Owner</strong>
+                <div class="text-xs text-muted">List &amp; manage</div>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="fullName">Full Name</label>
+            <input class="form-control" type="text" id="fullName" required placeholder="e.g. Priya Sharma">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="email">Email Address</label>
+              <input class="form-control" type="email" id="email" required placeholder="you@example.com">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="phone">Phone Number</label>
+              <input class="form-control" type="tel" id="phone" placeholder="+91 98450 00000">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="city">City</label>
+              <input class="form-control" type="text" id="city" placeholder="Bengaluru">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="state">State</label>
+              <input class="form-control" type="text" id="state" value="Karnataka">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="password">Password</label>
+            <input class="form-control" type="password" id="password" minlength="8" maxlength="72" autocomplete="new-password" required placeholder="At least 8 characters">
+            <span class="form-hint">Use 8 to 72 characters.</span>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="reg-btn">Create Account</button>
+        </form>
+
+        <p class="text-sm text-muted mt-3 mb-0" style="text-align:center;">
+          Already have an account? <a href="login.html" style="color:var(--color-forest-800);font-weight:600;">Sign in</a>
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="ui.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    (async () => {
+      await Auth.initChrome();
+
+      const optTourist = document.getElementById('opt-tourist');
+      const optOwner = document.getElementById('opt-owner');
+      const syncRoleUI = () => {
+        const val = document.querySelector('input[name="role"]:checked').value;
+        optTourist.classList.toggle('selected', val === 'TOURIST');
+        optOwner.classList.toggle('selected', val === 'BUSINESS_OWNER');
+      };
+      if (UI.queryParam('role') === 'BUSINESS_OWNER') {
+        optOwner.querySelector('input').checked = true;
+      }
+      syncRoleUI();
+      document.querySelectorAll('input[name="role"]').forEach(r => r.addEventListener('change', syncRoleUI));
+
+      const form = document.getElementById('register-form');
+      const errBox = document.getElementById('reg-error');
+      const btn = document.getElementById('reg-btn');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errBox.classList.add('hidden');
+        const payload = {
+          role: document.querySelector('input[name="role"]:checked').value,
+          fullName: document.getElementById('fullName').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          phone: document.getElementById('phone').value.trim(),
+          city: document.getElementById('city').value.trim(),
+          state: document.getElementById('state').value.trim() || 'Karnataka',
+          password: document.getElementById('password').value
+        };
+
+        if (!payload.fullName || !payload.email || payload.password.length < 8) {
+          errBox.textContent = 'Please complete your name, valid email, and a password of at least 8 characters.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = 'Creating account…';
+        try {
+          await API.post('/auth/register', payload);
+          await API.post('/auth/login', { email: payload.email, password: payload.password });
+          UI.toast('Account created successfully!', 'success');
+          setTimeout(() => { window.location.href = Auth.dashboardPath(payload.role); }, 350);
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('hidden');
+          btn.disabled = false;
+          btn.textContent = 'Create Account';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

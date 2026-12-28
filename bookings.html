@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Bookings · Karnataka Trails</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="icon" href="assets/trails.svg">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container dashboard-shell">
+    <div class="dashboard-header">
+      <div>
+        <span class="eyebrow">Booking History</span>
+        <h1 style="font-size:2.1rem;margin-bottom:0.2rem;">My Bookings</h1>
+        <p class="text-muted mb-0">View your booking requests, cancel eligible trips, and review completed experiences.</p>
+      </div>
+      <a href="businesses.html" class="btn btn-primary btn-sm">New Booking Request</a>
+    </div>
+
+    <div class="panel" id="bookings-root"></div>
+  </main>
+
+  <!-- Review Modal -->
+  <div class="modal-backdrop hidden" id="review-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="mb-0">Write a Verified Review</h3>
+        <button class="modal-close" id="close-review-modal" aria-label="Close">&times;</button>
+      </div>
+      <div id="review-err" class="form-error hidden"></div>
+      <form id="review-form">
+        <input type="hidden" id="rev-booking-id">
+        <div class="form-group">
+          <label class="form-label">Your Rating</label>
+          <div class="star-picker" id="star-picker"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="rev-title">Headline (optional)</label>
+          <input class="form-control" id="rev-title" placeholder="Summarize your experience">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="rev-comment">Review</label>
+          <textarea class="form-control" id="rev-comment" required minlength="10" placeholder="Share helpful details about hospitality, cleanliness, and value…"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Submit Review</button>
+      </form>
+    </div>
+  </div>
+
+  <footer id="site-footer"></footer>
+
+  <script src="api.js"></script>
+  <script src="ui.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    (async () => {
+      const user = await Auth.requireAuth(['TOURIST']);
+      if (!user) return;
+      await Auth.initChrome('dashboard');
+
+      const root = document.getElementById('bookings-root');
+      const modal = document.getElementById('review-modal');
+      let selectedRating = 5;
+
+      function renderStars() {
+        const picker = document.getElementById('star-picker');
+        picker.innerHTML = [1, 2, 3, 4, 5].map(n =>
+          `<button type="button" data-val="${n}" class="${n <= selectedRating ? 'active' : ''}" aria-label="${n} stars">${UI.icon('star')}</button>`
+        ).join('');
+        picker.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedRating = Number(btn.dataset.val);
+            renderStars();
+          });
+        });
+      }
+      renderStars();
+
+      document.getElementById('close-review-modal').addEventListener('click', () => modal.classList.add('hidden'));
+
+      async function load() {
+        root.innerHTML = UI.loadingHtml('Loading your bookings…');
+        try {
+          const list = await API.get('/bookings/my');
+          if (!list.length) {
+            root.innerHTML = UI.emptyHtml('No bookings yet', 'Explore verified Karnataka businesses and request your first experience.', '<a href="businesses.html" class="btn btn-primary">Explore Businesses</a>');
+            return;
+          }
+          root.innerHTML = `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Reference</th><th>Business &amp; Service</th><th>Date</th><th>Guests</th><th>Total</th><th>Status</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                  ${list.map(b => `
+                    <tr>
+                      <td><code>${UI.escapeHtml(b.bookingReference)}</code></td>
+                      <td>
+                        <a href="business-detail.html?id=${b.businessId}" class="font-semibold" style="color:var(--color-forest-800);">${UI.escapeHtml(b.businessName)}</a>
+                        <div class="text-xs text-muted">${UI.escapeHtml(b.serviceName)} · ${UI.escapeHtml(b.destinationName)}</div>
+                        ${b.ownerNote ? `<div class="text-xs" style="color:var(--color-gold-600);">Host note: ${UI.escapeHtml(b.ownerNote)}</div>` : ''}
+                      </td>
+                      <td>${UI.formatDate(b.bookingDate)}</td>
+                      <td>${b.guests}</td>
+                      <td><strong>${UI.formatINR(b.totalAmount)}</strong></td>
+                      <td>${UI.statusBadge(b.status)}</td>
+                      <td>
+                        <div class="action-group">
+                          ${(b.status === 'PENDING' || b.status === 'CONFIRMED')
+                            ? `<button class="btn btn-danger btn-sm" data-cancel="${b.id}">Cancel</button>` : ''}
+                          ${(b.status === 'COMPLETED' && !b.reviewed)
+                            ? `<button class="btn btn-gold btn-sm" data-review="${b.id}">Write Review</button>` : ''}
+                          ${b.reviewed ? `<span class="badge badge-forest">Reviewed</span>` : ''}
+                        </div>
+                      </td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>`;
+
+          root.querySelectorAll('[data-cancel]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              if (!confirm('Cancel this booking request?')) return;
+              try {
+                await API.patch(`/bookings/${btn.dataset.cancel}/cancel`);
+                UI.toast('Booking cancelled.', 'success');
+                load();
+              } catch (err) { UI.toast(err.message, 'error'); }
+            });
+          });
+
+          root.querySelectorAll('[data-review]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              document.getElementById('rev-booking-id').value = btn.dataset.review;
+              document.getElementById('rev-title').value = '';
+              document.getElementById('rev-comment').value = '';
+              document.getElementById('review-err').classList.add('hidden');
+              selectedRating = 5;
+              renderStars();
+              modal.classList.remove('hidden');
+            });
+          });
+        } catch (err) {
+          root.innerHTML = UI.emptyHtml('Failed to load bookings', err.message);
+        }
+      }
+
+      document.getElementById('review-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('review-err');
+        errBox.classList.add('hidden');
+        try {
+          await API.post('/reviews', {
+            bookingId: Number(document.getElementById('rev-booking-id').value),
+            rating: selectedRating,
+            title: document.getElementById('rev-title').value.trim(),
+            comment: document.getElementById('rev-comment').value.trim()
+          });
+          modal.classList.add('hidden');
+          UI.toast('Thank you! Your review is now live.', 'success');
+          load();
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('hidden');
+        }
+      });
+
+      await load();
+    })();
+  </script>
+</body>
+</html>

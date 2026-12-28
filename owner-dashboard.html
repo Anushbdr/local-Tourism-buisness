@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Business Owner Dashboard · Karnataka Trails</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="icon" href="assets/trails.svg">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container dashboard-shell">
+    <div class="dashboard-header">
+      <div>
+        <span class="eyebrow">Business Owner Portal</span>
+        <h1 style="font-size:2.1rem;margin-bottom:0.2rem;" id="owner-heading">Business Dashboard</h1>
+        <p class="text-muted mb-0">Manage your listings, photos, services, and incoming booking requests.</p>
+      </div>
+      <div class="action-group">
+        <button class="btn btn-primary btn-sm" id="add-biz-btn">+ Register Business</button>
+        <a href="profile.html" class="btn btn-outline btn-sm">Profile</a>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="owner-kpis"></div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="businesses">My Businesses</button>
+      <button class="tab-btn" data-tab="bookings">Booking Requests</button>
+      <button class="tab-btn" data-tab="notifications">Notifications</button>
+    </div>
+
+    <div class="panel" id="tab-businesses"></div>
+    <div class="panel hidden" id="tab-bookings"></div>
+    <div class="panel hidden" id="tab-notifications"></div>
+  </main>
+
+  <!-- Register / Edit Business Modal -->
+  <div class="modal-backdrop hidden" id="biz-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="mb-0" id="biz-modal-title">Register Business</h3>
+        <button class="modal-close" aria-label="Close" data-close="biz-modal">&times;</button>
+      </div>
+      <div id="biz-err" class="form-error hidden"></div>
+      <form id="biz-form">
+        <input type="hidden" id="biz-id">
+        <div class="form-group">
+          <label class="form-label" for="biz-name">Business Name</label>
+          <input class="form-control" id="biz-name" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="biz-cat">Category</label>
+            <select class="form-control" id="biz-cat" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="biz-dest">Destination</label>
+            <select class="form-control" id="biz-dest" required></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="biz-desc">Description</label>
+          <textarea class="form-control" id="biz-desc" minlength="20" required placeholder="Describe your property, ambience, and local experience…"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="biz-addr">Address</label>
+          <input class="form-control" id="biz-addr" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="biz-phone">Contact Number</label>
+            <input class="form-control" id="biz-phone" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="biz-email">Business Email</label>
+            <input class="form-control" type="email" id="biz-email" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="biz-price">Starting Price (₹)</label>
+            <input class="form-control" type="number" step="0.01" min="0" id="biz-price" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="biz-unit">Price Unit</label>
+            <input class="form-control" id="biz-unit" value="per night" required placeholder="per night / per person">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="biz-web">Website (optional)</label>
+          <input class="form-control" id="biz-web" placeholder="https://…">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Save Business</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Services & Photos Modal -->
+  <div class="modal-backdrop hidden" id="manage-modal">
+    <div class="modal" style="width:min(100%, 720px);">
+      <div class="modal-header">
+        <h3 class="mb-0" id="manage-title">Manage Services &amp; Photos</h3>
+        <button class="modal-close" aria-label="Close" data-close="manage-modal">&times;</button>
+      </div>
+      <div id="manage-body"></div>
+    </div>
+  </div>
+
+  <footer id="site-footer"></footer>
+
+  <script src="api.js"></script>
+  <script src="ui.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    (async () => {
+      const user = await Auth.requireAuth(['BUSINESS_OWNER', 'ADMIN']);
+      if (!user) return;
+      await Auth.initChrome('dashboard');
+      document.getElementById('owner-heading').textContent = `${user.fullName.split(' ')[0]}'s Business Portal`;
+
+      let categories = [];
+      let destinations = [];
+      try {
+        [categories, destinations] = await Promise.all([
+          API.get('/businesses/categories'),
+          API.get('/destinations')
+        ]);
+        const catSel = document.getElementById('biz-cat');
+        categories.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; catSel.appendChild(o); });
+        const destSel = document.getElementById('biz-dest');
+        destinations.forEach(d => { const o = document.createElement('option'); o.value = d.id; o.textContent = `${d.name} (${d.district})`; destSel.appendChild(o); });
+      } catch (err) { UI.toast(err.message, 'error'); }
+
+      document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => document.getElementById(btn.dataset.close).classList.add('hidden'));
+      });
+
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          ['businesses', 'bookings', 'notifications'].forEach(t => {
+            document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== btn.dataset.tab);
+          });
+        });
+      });
+
+      async function loadAll() {
+        const [stats, businesses, bookings, notifs] = await Promise.all([
+          API.get('/businesses/owner/stats'),
+          API.get('/businesses/my'),
+          API.get('/bookings/owner'),
+          API.get('/notifications')
+        ]);
+
+        document.getElementById('owner-kpis').innerHTML = `
+          <div class="kpi-card"><div class="kpi-label">My Businesses</div><div class="kpi-value">${stats.totalBusinesses}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Approved</div><div class="kpi-value">${stats.approvedBusinesses}</div></div>
+          <div class="kpi-card warn"><div class="kpi-label">Pending Requests</div><div class="kpi-value">${stats.pendingBookings}</div></div>
+          <div class="kpi-card gold"><div class="kpi-label">Booking Value</div><div class="kpi-value">${UI.formatINR(stats.confirmedRevenue)}</div></div>
+        `;
+
+        // Businesses tab
+        const bizRoot = document.getElementById('tab-businesses');
+        bizRoot.innerHTML = businesses.length
+          ? `<div class="table-wrap"><table><thead><tr><th>Business</th><th>Destination</th><th>Starting Price</th><th>Rating</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+              ${businesses.map(b => `<tr>
+                <td>
+                  <a href="business-detail.html?id=${b.id}"><strong>${UI.escapeHtml(b.name)} ↗</strong></a>
+                  <div class="text-xs text-muted">${UI.escapeHtml(b.categoryName)}</div>
+                  ${b.rejectionReason ? `<div class="text-xs" style="color:var(--color-danger-text);">Reason: ${UI.escapeHtml(b.rejectionReason)}</div>` : ''}
+                </td>
+                <td>${UI.escapeHtml(b.destinationName)}</td>
+                <td>${UI.formatINR(b.basePrice)} <span class="text-xs text-muted">${UI.escapeHtml(b.priceUnit)}</span></td>
+                <td>${Number(b.averageRating || 0).toFixed(1)} (${b.reviewCount})</td>
+                <td>${UI.statusBadge(b.approvalStatus)}</td>
+                <td>
+                  <div class="action-group">
+                    <button class="btn btn-outline btn-sm" data-manage="${b.id}">Services &amp; Photos</button>
+                    <button class="btn btn-ghost btn-sm" data-edit="${b.id}">Edit</button>
+                    <button class="btn btn-danger btn-sm" data-del="${b.id}">Delete</button>
+                  </div>
+                </td>
+              </tr>`).join('')}
+            </tbody></table></div>`
+          : UI.emptyHtml('No businesses registered yet', 'Register your first hotel, homestay, restaurant, guide service, or adventure business.');
+
+        bizRoot.querySelectorAll('[data-edit]').forEach(btn => {
+          btn.addEventListener('click', () => openEditBusiness(btn.dataset.edit));
+        });
+        bizRoot.querySelectorAll('[data-manage]').forEach(btn => {
+          btn.addEventListener('click', () => openManageModal(btn.dataset.manage));
+        });
+        bizRoot.querySelectorAll('[data-del]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            if (!confirm('Delete this business listing and all its images/services?')) return;
+            try {
+              await API.del(`/businesses/${btn.dataset.del}`);
+              UI.toast('Business deleted.');
+              loadAll();
+            } catch (err) { UI.toast(err.message, 'error'); }
+          });
+        });
+
+        // Bookings tab
+        const bookRoot = document.getElementById('tab-bookings');
+        bookRoot.innerHTML = bookings.length
+          ? `<div class="table-wrap"><table><thead><tr><th>Ref</th><th>Tourist</th><th>Service</th><th>Date</th><th>Guests</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+              ${bookings.map(b => `<tr>
+                <td><code>${UI.escapeHtml(b.bookingReference)}</code></td>
+                <td><strong>${UI.escapeHtml(b.touristName)}</strong><div class="text-xs text-muted">${UI.escapeHtml(b.touristEmail)}</div></td>
+                <td>${UI.escapeHtml(b.businessName)}<div class="text-xs text-muted">${UI.escapeHtml(b.serviceName)}</div><div class="text-xs">${UI.escapeHtml(b.specialRequests)}</div></td>
+                <td>${UI.formatDate(b.bookingDate)}</td>
+                <td>${b.guests}</td>
+                <td><strong>${UI.formatINR(b.totalAmount)}</strong></td>
+                <td>${UI.statusBadge(b.status)}</td>
+                <td>
+                  <div class="action-group">
+                    ${b.status === 'PENDING' ? `
+                      <button class="btn btn-primary btn-sm" data-bstatus="${b.id}" data-next="CONFIRMED">Accept</button>
+                      <button class="btn btn-danger btn-sm" data-bstatus="${b.id}" data-next="REJECTED">Reject</button>` : ''}
+                    ${b.status === 'CONFIRMED' ? `
+                      <button class="btn btn-gold btn-sm" data-bstatus="${b.id}" data-next="COMPLETED">Mark Completed</button>
+                      <button class="btn btn-danger btn-sm" data-bstatus="${b.id}" data-next="CANCELLED">Cancel</button>` : ''}
+                  </div>
+                </td>
+              </tr>`).join('')}
+            </tbody></table></div>`
+          : UI.emptyHtml('No booking requests yet', 'Incoming requests from tourists will appear here.');
+
+        bookRoot.querySelectorAll('[data-bstatus]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const note = ['REJECTED','CANCELLED'].includes(btn.dataset.next) ? prompt('Optional note for the tourist:') : '';
+            if (note === null) return;
+            try {
+              await API.patch(`/bookings/${btn.dataset.bstatus}/status`, {
+                status: btn.dataset.next,
+                ownerNote: note || ''
+              });
+              UI.toast(`Booking marked ${btn.dataset.next}.`, 'success');
+              loadAll();
+            } catch (err) { UI.toast(err.message, 'error'); }
+          });
+        });
+
+        // Notifications tab
+        const nRoot = document.getElementById('tab-notifications');
+        nRoot.innerHTML = notifs.length
+          ? notifs.map(n => `<div class="notif-item ${n.read ? '' : 'unread'}">
+              <div><strong>${UI.escapeHtml(n.title)}</strong><div class="text-sm text-muted">${UI.escapeHtml(n.message)}</div></div>
+              ${n.read ? '' : `<button class="btn btn-ghost btn-sm" data-nread="${n.id}">Mark read</button>`}
+            </div>`).join('')
+          : UI.emptyHtml('No notifications', 'You are all caught up.');
+        nRoot.querySelectorAll('[data-nread]').forEach(btn => {
+          btn.addEventListener('click', async () => { await API.patch(`/notifications/${btn.dataset.nread}/read`); loadAll(); });
+        });
+      }
+
+      document.getElementById('add-biz-btn').addEventListener('click', () => {
+        document.getElementById('biz-modal-title').textContent = 'Register New Business';
+        document.getElementById('biz-form').reset();
+        document.getElementById('biz-id').value = '';
+        document.getElementById('biz-err').classList.add('hidden');
+        document.getElementById('biz-modal').classList.remove('hidden');
+      });
+
+      async function openEditBusiness(id) {
+        const b = await API.get(`/businesses/${id}`);
+        document.getElementById('biz-modal-title').textContent = 'Edit Business';
+        document.getElementById('biz-id').value = b.id;
+        document.getElementById('biz-name').value = b.name;
+        document.getElementById('biz-cat').value = b.categoryId;
+        document.getElementById('biz-dest').value = b.destinationId;
+        document.getElementById('biz-desc').value = b.description;
+        document.getElementById('biz-addr').value = b.address;
+        document.getElementById('biz-phone').value = b.contactNumber;
+        document.getElementById('biz-email').value = b.email;
+        document.getElementById('biz-price').value = b.basePrice;
+        document.getElementById('biz-unit').value = b.priceUnit;
+        document.getElementById('biz-web').value = b.website || '';
+        document.getElementById('biz-err').classList.add('hidden');
+        document.getElementById('biz-modal').classList.remove('hidden');
+      }
+
+      document.getElementById('biz-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const err = document.getElementById('biz-err');
+        err.classList.add('hidden');
+        const id = document.getElementById('biz-id').value;
+        const payload = {
+          name: document.getElementById('biz-name').value.trim(),
+          categoryId: Number(document.getElementById('biz-cat').value),
+          destinationId: Number(document.getElementById('biz-dest').value),
+          description: document.getElementById('biz-desc').value.trim(),
+          address: document.getElementById('biz-addr').value.trim(),
+          contactNumber: document.getElementById('biz-phone').value.trim(),
+          email: document.getElementById('biz-email').value.trim(),
+          basePrice: Number(document.getElementById('biz-price').value),
+          priceUnit: document.getElementById('biz-unit').value.trim(),
+          website: document.getElementById('biz-web').value.trim()
+        };
+        try {
+          if (id) {
+            await API.put(`/businesses/${id}`, payload);
+            UI.toast('Business updated!', 'success');
+          } else {
+            await API.post('/businesses', payload);
+            UI.toast('Business submitted for admin approval!', 'success');
+          }
+          document.getElementById('biz-modal').classList.add('hidden');
+          loadAll();
+        } catch (ex) {
+          err.textContent = ex.message;
+          err.classList.remove('hidden');
+        }
+      });
+
+      async function openManageModal(bizId) {
+        const b = await API.get(`/businesses/${bizId}`);
+        document.getElementById('manage-title').textContent = `Manage: ${b.name}`;
+        const body = document.getElementById('manage-body');
+        body.innerHTML = `
+          <h4>Photos (${b.images.length})</h4>
+          <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+            ${b.images.map(im => `
+              <div style="position:relative;width:110px;">
+                <img src="${UI.escapeHtml(UI.photo(im.imageUrl))}" style="width:110px;height:74px;object-fit:cover;border-radius:8px;" alt="">
+                <button class="btn btn-danger btn-sm" style="position:absolute;top:4px;right:4px;min-height:24px;padding:0 0.45rem;" data-del-img="${im.id}">&times;</button>
+              </div>`).join('')}
+          </div>
+          <form id="img-upload-form" style="display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center;margin-bottom:1.5rem;">
+            <input type="file" id="img-file" accept=".jpg,.jpeg,.png,.webp" required class="form-control" style="max-width:280px;">
+            <label class="text-sm"><input type="checkbox" id="img-primary"> Set as cover</label>
+            <button type="submit" class="btn btn-outline btn-sm">Upload Photo</button>
+          </form>
+
+          <hr style="border:none;border-top:1px solid var(--color-border);margin:1.25rem 0;">
+
+          <h4>Services (${b.services.length})</h4>
+          <div class="mb-2">
+            ${b.services.map(s => `
+              <div class="service-item">
+                <div>
+                  <strong>${UI.escapeHtml(s.name)}</strong> — ${UI.formatINR(s.price)} ${UI.escapeHtml(s.priceUnit)}
+                  <div class="text-xs text-muted">${UI.escapeHtml(s.description || '')} · Max ${s.maxCapacity} · ${s.available ? 'Available' : 'Paused'}</div>
+                </div>
+                <div class="action-group"><button class="btn btn-outline btn-sm" data-edit-service="${s.id}">Edit</button>
+                <button class="btn btn-danger btn-sm" data-del-svc="${s.id}">Delete</button></div>
+              </div>`).join('') || '<p class="text-sm text-muted">No services yet.</p>'}
+          </div>
+          <form id="svc-form">
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">Service Name</label><input class="form-control" id="s-name" required></div>
+              <div class="form-group"><label class="form-label">Price (₹)</label><input class="form-control" type="number" min="0" step="0.01" id="s-price" required></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">Price Unit</label><input class="form-control" id="s-unit" value="per person" required></div>
+              <div class="form-group"><label class="form-label">Max Capacity</label><input class="form-control" type="number" min="1" value="6" id="s-cap" max="500" required></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">Duration</label><input class="form-control" id="s-dur" placeholder="e.g. 3 Hours / 1 Night"></div>
+              <div class="form-group"><label class="form-label">Description</label><input class="form-control" id="s-desc"></div>
+            </div>
+            <label class="text-sm"><input type="checkbox" id="s-active" checked> Available for booking</label>
+            <p class="form-hint">The price is charged once per guest for the stated duration.</p>
+            <button type="submit" class="btn btn-primary btn-sm">+ Add Service</button>
+            <button type="button" class="btn btn-ghost btn-sm" hidden id="cancel-edit">Cancel edit</button>
+          </form>
+        `;
+
+        document.getElementById('manage-modal').classList.remove('hidden');
+
+        body.querySelectorAll('[data-del-img]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            if (!confirm('Remove this photo?')) return;
+            await API.del(`/businesses/${bizId}/images/${btn.dataset.delImg}`);
+            UI.toast('Photo removed.');
+            openManageModal(bizId);
+          });
+        });
+
+        body.querySelector('#img-upload-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const file = document.getElementById('img-file').files[0];
+          if (!file) return;
+          const fd = new FormData();
+          fd.append('file', file);
+          fd.append('primary', String(document.getElementById('img-primary').checked));
+          try {
+            await API.upload(`/businesses/${bizId}/images`, fd);
+            UI.toast('Photo uploaded!', 'success');
+            openManageModal(bizId);
+            loadAll();
+          } catch (ex) { UI.toast(ex.message, 'error'); }
+        });
+
+        body.querySelectorAll('[data-del-svc]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            if (!confirm('Delete this service? You can pause bookings instead by editing it.')) return;
+            await API.del(`/services/${btn.dataset.delSvc}`);
+            UI.toast('Service deleted.');
+            openManageModal(bizId);
+          });
+        });
+
+        const form = body.querySelector('#svc-form');
+        const submit = form.querySelector('button[type=submit]');
+        const cancelEdit = form.querySelector('#cancel-edit');
+        cancelEdit.onclick = () => {
+          form.reset();
+          delete form.dataset.service;
+          submit.textContent = '+ Add Service';
+          cancelEdit.hidden = true;
+        };
+        body.querySelectorAll('[data-edit-service]').forEach(button => {
+          button.onclick = () => {
+            const service = b.services.find(s => String(s.id) === button.dataset.editService);
+            form.dataset.service = service.id;
+            for (const [key,id] of Object.entries({name:'name',price:'price',priceUnit:'unit',maxCapacity:'cap',duration:'dur',description:'desc'})) {
+              form.querySelector('#s-' + id).value = service[key] ?? '';
+            }
+            form.querySelector('#s-active').checked = service.available;
+            submit.textContent = 'Save changes';
+            cancelEdit.hidden = false;
+            form.querySelector('#s-name').focus();
+          };
+        });
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const id = form.dataset.service;
+          submit.disabled = true;
+          try {
+            const payload = {
+              name: document.getElementById('s-name').value.trim(),
+              price: Number(document.getElementById('s-price').value),
+              priceUnit: document.getElementById('s-unit').value.trim(),
+              maxCapacity: Number(document.getElementById('s-cap').value),
+              duration: document.getElementById('s-dur').value.trim(),
+              description: document.getElementById('s-desc').value.trim(),
+              available: form.querySelector('#s-active').checked
+            };
+            if (id) await API.put('/services/' + id, payload);
+            else await API.post('/services/business/' + bizId, payload);
+            UI.toast(id ? 'Service updated.' : 'Service added.', 'success');
+            openManageModal(bizId);
+            loadAll();
+          } catch (ex) { UI.toast(ex.message, 'error'); }
+          finally { submit.disabled = false; }
+        });
+      }
+
+      await loadAll();
+    })();
+  </script>
+</body>
+</html>

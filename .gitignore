@@ -1,0 +1,31 @@
+# Build & IDE
+backend/target/
+*.class
+*.log
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Environment & Secrets
+.env
+*.local.yml
+application-local.yml
+
+# Uploaded user files (keep directory structure)
+uploads/businesses/*
+uploads/destinations/*
+!uploads/businesses/.gitkeep
+!uploads/destinations/.gitkeep
+
+# Embedded H2 database and runtime state
+backend/data/
+*.mv.db
+*.trace.db
+*.lock.db
+.env.*
+!.env.example
+uploads/*
+!uploads/businesses/
+!uploads/destinations/

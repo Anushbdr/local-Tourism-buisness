@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tourist Dashboard · Karnataka Trails</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="icon" href="assets/trails.svg">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container dashboard-shell">
+    <div class="dashboard-header">
+      <div>
+        <span class="eyebrow">Tourist Portal</span>
+        <h1 style="font-size:2.1rem;margin-bottom:0.2rem;" id="welcome-heading">Welcome</h1>
+        <p class="text-muted mb-0">Track your upcoming trips, saved places, and notifications.</p>
+      </div>
+      <div class="action-group">
+        <a href="businesses.html" class="btn btn-primary btn-sm">Find experiences</a>
+        <a href="bookings.html" class="btn btn-outline btn-sm">My Bookings</a>
+        <a href="favorites.html" class="btn btn-outline btn-sm">Favorites</a>
+        <a href="profile.html" class="btn btn-ghost btn-sm">Profile</a>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="kpi-grid"></div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h3 class="mb-0">Recent Bookings</h3>
+          <a href="bookings.html" class="text-sm font-semibold" style="color:var(--color-forest-800);">View all &rarr;</a>
+        </div>
+        <div id="recent-bookings"></div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h3 class="mb-0">Notifications</h3>
+          <button class="btn btn-ghost btn-sm" id="mark-all-btn">Mark all read</button>
+        </div>
+        <div id="notifications-list"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="api.js"></script>
+  <script src="ui.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    (async () => {
+      const user = await Auth.requireAuth(['TOURIST']);
+      if (!user) return;
+      await Auth.initChrome('dashboard');
+      document.getElementById('welcome-heading').textContent = `Welcome, ${user.fullName.split(' ')[0]}`;
+
+      async function load() {
+        const [stats, bookings, notifs] = await Promise.all([
+          API.get('/users/me/stats'),
+          API.get('/bookings/my').catch(() => []),
+          API.get('/notifications').catch(() => [])
+        ]);
+
+        document.getElementById('kpi-grid').innerHTML = `
+          <div class="kpi-card"><div class="kpi-label">Total Bookings</div><div class="kpi-value">${stats.totalBookings}</div></div>
+          <div class="kpi-card gold"><div class="kpi-label">Upcoming Trips</div><div class="kpi-value">${stats.upcomingBookings}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Completed</div><div class="kpi-value">${stats.completedBookings}</div></div>
+          <div class="kpi-card warn"><div class="kpi-label">Saved Favorites</div><div class="kpi-value">${stats.favoritesCount}</div></div>
+        `;
+
+        const bRoot = document.getElementById('recent-bookings');
+        bRoot.innerHTML = bookings.length
+          ? `<div class="table-wrap"><table><thead><tr><th>Business</th><th>Date</th><th>Status</th></tr></thead><tbody>
+              ${bookings.slice(0, 5).map(b => `<tr>
+                <td><strong>${UI.escapeHtml(b.businessName)}</strong><div class="text-xs text-muted">${UI.escapeHtml(b.serviceName)}</div></td>
+                <td>${UI.formatDate(b.bookingDate)}</td>
+                <td>${UI.statusBadge(b.status)}</td>
+              </tr>`).join('')}
+            </tbody></table></div>`
+          : UI.emptyHtml('No bookings yet', 'Start exploring Karnataka stays and experiences.');
+
+        const nRoot = document.getElementById('notifications-list');
+        nRoot.innerHTML = notifs.length
+          ? notifs.slice(0, 6).map(n => `
+            <div class="notif-item ${n.read ? '' : 'unread'}">
+              <div>
+                <div class="font-semibold text-sm">${UI.escapeHtml(n.title)}</div>
+                <div class="text-xs text-muted mt-1">${UI.escapeHtml(n.message)}</div>
+              </div>
+              ${n.read ? '' : `<button class="btn btn-ghost btn-sm" data-read="${n.id}">Read</button>`}
+            </div>`).join('')
+          : UI.emptyHtml('All caught up', 'No new notifications.');
+
+        nRoot.querySelectorAll('[data-read]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            await API.patch(`/notifications/${btn.dataset.read}/read`);
+            load();
+          });
+        });
+      }
+
+      document.getElementById('mark-all-btn').addEventListener('click', async () => {
+        await API.patch('/notifications/read-all');
+        UI.toast('All notifications marked as read.');
+        load();
+      });
+
+      await load();
+    })();
+  </script>
+</body>
+</html>

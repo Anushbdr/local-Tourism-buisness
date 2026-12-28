@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Destination Details · Karnataka Trails</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="icon" href="assets/trails.svg">
+</head>
+<body>
+  <header id="site-header"></header>
+  <main id="page-content"></main>
+  <footer id="site-footer"></footer>
+
+  <script src="api.js"></script>
+  <script src="ui.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    (async () => {
+      await Auth.initChrome('destinations');
+      const root = document.getElementById('page-content');
+      const id = UI.queryParam('id');
+      if (!id) {
+        root.innerHTML = `<div class="container section">${UI.emptyHtml('Destination not specified', 'Choose a destination to view its full guide.', '<a class="btn btn-primary" href="destinations.html">Browse Destinations</a>')}</div>`;
+        return;
+      }
+
+      root.innerHTML = `<div class="container section">${UI.loadingHtml('Loading destination guide…')}</div>`;
+      try {
+        const [d, bizPage] = await Promise.all([
+          API.get(`/destinations/${encodeURIComponent(id)}`),
+          API.get(`/businesses?destinationId=${encodeURIComponent(id)}&size=12`)
+        ]);
+        document.title = `${d.name} · Karnataka Trails`;
+
+        const attractions = (d.attractions || '').split(',').map(s => s.trim()).filter(Boolean);
+        root.innerHTML = `
+          <section class="page-banner" style="background:linear-gradient(120deg, rgba(16,40,30,0.88), rgba(16,40,30,0.12)), url('${UI.escapeHtml(UI.photo(d.imageUrl))}') center/cover no-repeat; padding:5rem 0;">
+            <div class="container">
+              <span class="eyebrow">${UI.escapeHtml(UI.categoryLabel(d.category))} · ${UI.escapeHtml(d.district)}, ${UI.escapeHtml(d.state)}</span>
+              <h1>${UI.escapeHtml(d.name)}</h1>
+              <p>${UI.escapeHtml(d.location)}</p>
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="container">
+              <div class="detail-layout">
+                <div>
+                  <div class="detail-panel">
+                    <h2>About ${UI.escapeHtml(d.name)}</h2>
+                    <p style="font-size:1.02rem;">${UI.escapeHtml(d.description)}</p>
+                  </div>
+                  <div class="detail-panel">
+                    <h3>Top Tourist Attractions</h3>
+                    ${attractions.length
+                      ? `<div style="display:flex;flex-wrap:wrap;gap:0.6rem;">${attractions.map(a => `<span class="badge badge-forest" style="font-size:0.82rem;text-transform:none;padding:0.45rem 0.85rem;">${UI.escapeHtml(a)}</span>`).join('')}</div>`
+                      : '<p class="text-muted mb-0">Attractions information coming soon.</p>'}
+                  </div>
+                </div>
+                <aside class="detail-panel sticky-card">
+                  <h3>Plan Your Visit</h3>
+                  <div class="mb-2"><span class="text-xs text-muted">BEST TIME TO VISIT</span><div class="font-semibold">${UI.escapeHtml(d.bestTimeToVisit || 'Year-round')}</div></div>
+                  <div class="mb-2"><span class="text-xs text-muted">DISTRICT &amp; STATE</span><div class="font-semibold">${UI.escapeHtml(d.district)}, ${UI.escapeHtml(d.state)}</div></div>
+                  <div class="mb-2"><span class="text-xs text-muted">VERIFIED BUSINESSES</span><div class="font-semibold">${bizPage.totalElements} listings available</div></div>
+                  <a href="businesses.html?destinationId=${encodeURIComponent(d.id)}" class="btn btn-primary btn-block mt-2">Browse local experiences</a>
+                </aside>
+              </div>
+
+              <div class="mt-3">
+                <div class="section-header">
+                  <div>
+                    <span class="eyebrow">Stay · Dine · Explore</span>
+                    <h2>Local experiences in ${UI.escapeHtml(d.name)}</h2>
+                  </div>
+                </div>
+                <div class="grid-3">
+                  ${bizPage.content.length
+                    ? bizPage.content.map(UI.businessCard).join('')
+                    : UI.emptyHtml('No verified businesses here yet', 'Be the first local host to register in this destination!', '<a href="register.html?role=BUSINESS_OWNER" class="btn btn-outline">List Your Business</a>')}
+                </div>
+              </div>
+            </div>
+          </section>
+        `;
+      } catch (err) {
+        root.innerHTML = `<div class="container section">${UI.emptyHtml('Destination not found', err.message, '<a class="btn btn-primary" href="destinations.html">Back to Destinations</a>')}</div>`;
+      }
+    })();
+  </script>
+</body>
+</html>

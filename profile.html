@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile · Karnataka Trails</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="icon" href="assets/trails.svg">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container dashboard-shell">
+    <div class="dashboard-header">
+      <div>
+        <span class="eyebrow">Account Settings</span>
+        <h1 style="font-size:2.1rem;margin-bottom:0.2rem;">Manage Profile</h1>
+        <p class="text-muted mb-0">Keep your personal details and password up to date.</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h3>Personal Information</h3>
+        <div id="prof-err" class="form-error hidden"></div>
+        <form id="profile-form">
+          <div class="form-group">
+            <label class="form-label" for="p-email">Email (read-only)</label>
+            <input class="form-control" id="p-email" disabled>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="p-name">Full Name</label>
+            <input class="form-control" id="p-name" required>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="p-phone">Phone</label>
+              <input class="form-control" id="p-phone">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="p-city">City</label>
+              <input class="form-control" id="p-city">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="p-state">State</label>
+            <input class="form-control" id="p-state">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="p-bio">Bio</label>
+            <textarea class="form-control" id="p-bio" rows="3" placeholder="Tell hosts or travellers a little about yourself…"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Change Password</h3>
+        <div id="pwd-err" class="form-error hidden"></div>
+        <form id="password-form">
+          <div class="form-group">
+            <label class="form-label" for="curr-pwd">Current Password</label>
+            <input class="form-control" type="password" id="curr-pwd" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="new-pwd">New Password</label>
+            <input class="form-control" type="password" id="new-pwd" minlength="8" required placeholder="At least 8 characters">
+          </div>
+          <button type="submit" class="btn btn-outline">Update Password</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="api.js"></script>
+  <script src="ui.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    (async () => {
+      const user = await Auth.requireAuth();
+      if (!user) return;
+      await Auth.initChrome('dashboard');
+
+      document.getElementById('p-email').value = user.email;
+      document.getElementById('p-name').value = user.fullName || '';
+      document.getElementById('p-phone').value = user.phone || '';
+      document.getElementById('p-city').value = user.city || '';
+      document.getElementById('p-state').value = user.state || 'Karnataka';
+      document.getElementById('p-bio').value = user.bio || '';
+
+      document.getElementById('profile-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const err = document.getElementById('prof-err');
+        err.classList.add('hidden');
+        try {
+          await API.put('/users/me', {
+            fullName: document.getElementById('p-name').value.trim(),
+            phone: document.getElementById('p-phone').value.trim(),
+            city: document.getElementById('p-city').value.trim(),
+            state: document.getElementById('p-state').value.trim(),
+            bio: document.getElementById('p-bio').value.trim()
+          });
+          UI.toast('Profile updated successfully!', 'success');
+        } catch (ex) {
+          err.textContent = ex.message;
+          err.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('password-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const err = document.getElementById('pwd-err');
+        err.classList.add('hidden');
+        try {
+          await API.put('/users/me/password', {
+            currentPassword: document.getElementById('curr-pwd').value,
+            newPassword: document.getElementById('new-pwd').value
+          });
+          document.getElementById('password-form').reset();
+          UI.toast('Password updated successfully!', 'success');
+        } catch (ex) {
+          err.textContent = ex.message;
+          err.classList.remove('hidden');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Local development profile using embedded H2 database (MySQL compatibility mode)
+# Runs out-of-the-box with zero MySQL password setup and persists data in ./data/tourismdb
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/tourismdb;MODE=MySQL;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE;DATABASE_TO_UPPER=false
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  h2:
+    console:
+      enabled: false
+
+app:
+  seed-demo-data: ${SEED_DEMO_DATA:true}
+
+server:
+  address: 127.0.0.1

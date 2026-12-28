@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Discover Karnataka’s heritage, coast and Western Ghats. Find local guides, homestays and experiences and request a booking directly with a host.">
+  <title>Karnataka Trails · Discover Karnataka</title>
+  <link rel="preload" href="assets/hampi.jpg" as="image">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="icon" href="assets/trails.svg">
+</head>
+<body>
+  <header id="site-header"></header>
+  <main>
+    <section class="hero" aria-label="Explore Karnataka">
+      <img id="landscape" src="assets/hampi.jpg" alt="" fetchpriority="high">
+      <div class="container hero-content">
+        <div class="hero-copy">
+          <span class="eyebrow">Your local travel guide</span>
+          <h1>Discover<br><em>Karnataka</em></h1>
+          <p>Explore timeless heritage, misty hills and coastal escapes<br class="wide"> with stays and experiences from local hosts.</p>
+          <form class="hero-search" action="businesses.html" role="search">
+            <label><span data-icon="pin"></span>
+              <input aria-label="Destination or business" type="search" name="q" list="places" placeholder="Where do you want to go?" autocomplete="off">
+              <datalist id="places"></datalist>
+            </label>
+            <label><span data-icon="compass"></span>
+              <select name="categoryId" aria-label="Experience type"><option value="">All experiences</option></select>
+              <span data-icon="down"></span>
+            </label>
+            <button class="btn btn-primary"><span data-icon="search"></span>Search</button>
+          </form>
+        </div>
+        <div class="slide-strip">
+          <div class="slide-controls">
+            <button id="previous" aria-label="Previous landscape" data-icon="left"></button>
+            <button id="next" aria-label="Next landscape" data-icon="right"></button>
+            <span id="position">01</span><span class="track"></span><span id="count">04</span>
+          </div>
+          <a id="place-link" href="destinations.html?q=Hampi" aria-live="polite"><span data-icon="pin"></span><span id="place">Hampi, Karnataka</span></a>
+        </div>
+      </div>
+    </section>
+    <section class="section container">
+      <div class="section-header">
+        <div><span class="eyebrow">Places to visit</span><h2>Popular destinations</h2></div>
+        <a class="more" href="destinations.html">View all destinations <span data-icon="right"></span></a>
+      </div>
+      <div class="grid-4" id="featured-destinations"></div>
+    </section>
+    <section id="experiences" class="section section-muted">
+      <div class="container">
+        <div class="section-header">
+          <div><span class="eyebrow">Local hosts</span><h2>Stays &amp; experiences</h2></div>
+          <a class="more" href="businesses.html">Browse all <span data-icon="right"></span></a>
+        </div>
+        <div id="category-grid" aria-label="Filter by category"></div>
+        <div class="grid-3" id="featured-businesses" aria-live="polite"></div>
+      </div>
+    </section>
+    <section id="how-it-works" class="section container">
+      <div class="section-header"><div><span class="eyebrow">How it works</span><h2>Plan your trip</h2></div></div>
+      <div class="grid-3 steps">
+        <article><span data-icon="map"></span><h3>Find a destination</h3><p>Compare the best seasons to visit, nearby sights and places to stay.</p></article>
+        <article><span data-icon="calendar"></span><h3>Request a booking</h3><p>Pick a service, date and group size. Your host responds through your bookings page.</p></article>
+        <article><span data-icon="star"></span><h3>Share your experience</h3><p>After your visit, leave a review to help other travellers choose their next stop.</p></article>
+      </div>
+      <div class="host-invite"><h2>Host travellers in Karnataka</h2><a class="btn" id="host-action" href="register.html?role=BUSINESS_OWNER">List your business <span data-icon="up"></span></a></div>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="api.js"></script>
+  <script src="ui.js"></script>
+  <script src="auth.js"></script>
+  <script src="home.js"></script>
+</body>
+</html>

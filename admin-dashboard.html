@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard · Karnataka Trails</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="icon" href="assets/trails.svg">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container dashboard-shell">
+    <div class="dashboard-header">
+      <div>
+        <span class="eyebrow">Administration</span>
+        <h1 style="font-size:2.1rem;margin-bottom:0.2rem;">Platform Control Center</h1>
+        <p class="text-muted mb-0">Verify businesses, manage destinations &amp; categories, monitor bookings, and moderate reviews.</p>
+      </div>
+      <div class="action-group">
+        <button class="btn btn-primary btn-sm" id="add-dest-btn">+ Add Destination</button>
+        <button class="btn btn-outline btn-sm" id="add-cat-btn">+ Add Category</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="admin-kpis"></div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="businesses">Businesses</button>
+      <button class="tab-btn" data-tab="users">Users</button>
+      <button class="tab-btn" data-tab="destinations">Destinations</button>
+      <button class="tab-btn" data-tab="categories">Categories</button>
+      <button class="tab-btn" data-tab="bookings">Bookings</button>
+      <button class="tab-btn" data-tab="reviews">Reviews</button>
+    </div>
+
+    <div class="panel" id="tab-businesses"></div>
+    <div class="panel hidden" id="tab-users"></div>
+    <div class="panel hidden" id="tab-destinations"></div>
+    <div class="panel hidden" id="tab-categories"></div>
+    <div class="panel hidden" id="tab-bookings"></div>
+    <div class="panel hidden" id="tab-reviews"></div>
+  </main>
+
+  <!-- Destination Modal -->
+  <div class="modal-backdrop hidden" id="dest-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="mb-0" id="dest-modal-title">Add Destination</h3>
+        <button class="modal-close" aria-label="Close" data-close="dest-modal">&times;</button>
+      </div>
+      <div id="dest-err" class="form-error hidden"></div>
+      <form id="dest-form">
+        <input type="hidden" id="d-id">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Name</label><input class="form-control" id="d-name" required></div>
+          <div class="form-group"><label class="form-label">District</label><input class="form-control" id="d-district" required></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">State</label><input class="form-control" id="d-state" value="Karnataka" required></div>
+          <div class="form-group"><label class="form-label">Category</label>
+            <select class="form-control" id="d-cat">
+              <option value="HERITAGE">Heritage</option>
+              <option value="HILL_STATION">Hill Station</option>
+              <option value="BEACH">Beach</option>
+              <option value="WATERFALL">Waterfall</option>
+              <option value="PILGRIMAGE">Pilgrimage</option>
+              <option value="WILDLIFE">Wildlife</option>
+              <option value="CITY">City</option>
+              <option value="ADVENTURE">Adventure</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">Location</label><input class="form-control" id="d-loc" required></div>
+        <div class="form-group"><label class="form-label">Description</label><textarea class="form-control" id="d-desc" required></textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Best Time to Visit</label><input class="form-control" id="d-time" placeholder="October to March"></div>
+          <div class="form-group"><label class="form-label">Image URL</label><input class="form-control" id="d-img" placeholder="https://…"></div>
+        </div>
+        <div class="form-group"><label class="form-label">Attractions (comma separated)</label><input class="form-control" id="d-attr"></div>
+        <label class="text-sm" style="display:flex;gap:0.5rem;margin-bottom:1rem;"><input type="checkbox" id="d-feat"> Featured on homepage</label>
+        <button type="submit" class="btn btn-primary btn-block">Save Destination</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Category Modal -->
+  <div class="modal-backdrop hidden" id="cat-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="mb-0" id="cat-modal-title">Add Business Category</h3>
+        <button class="modal-close" aria-label="Close" data-close="cat-modal">&times;</button>
+      </div>
+      <div id="cat-err" class="form-error hidden"></div>
+      <form id="cat-form">
+        <input type="hidden" id="c-id">
+        <div class="form-group"><label class="form-label">Category Name</label><input class="form-control" id="c-name" required></div>
+        <div class="form-group"><label class="form-label">Description</label><textarea class="form-control" id="c-desc"></textarea></div>
+        <div class="form-group"><label class="form-label">Icon Key</label>
+          <select class="form-control" id="c-icon">
+            <option value="compass">compass</option>
+            <option value="building">building</option>
+            <option value="home">home</option>
+            <option value="utensils">utensils</option>
+            <option value="map">map</option>
+            <option value="car">car</option>
+            <option value="mountain">mountain</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Save Category</button>
+      </form>
+    </div>
+  </div>
+
+  <footer id="site-footer"></footer>
+
+  <script src="api.js"></script>
+  <script src="ui.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    (async () => {
+      const user = await Auth.requireAuth(['ADMIN']);
+      if (!user) return;
+      await Auth.initChrome('dashboard');
+
+      document.querySelectorAll('[data-close]').forEach(b => {
+        b.addEventListener('click', () => document.getElementById(b.dataset.close).classList.add('hidden'));
+      });
+
+      const tabNames = ['businesses', 'users', 'destinations', 'categories', 'bookings', 'reviews'];
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          tabNames.forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== btn.dataset.tab));
+        });
+      });
+
+      async function loadAll() {
+        const [stats, businesses, users, destinations, categories, bookings, reviews] = await Promise.all([
+          API.get('/admin/stats'),
+          API.get('/admin/businesses'),
+          API.get('/admin/users'),
+          API.get('/destinations'),
+          API.get('/admin/categories'),
+          API.get('/admin/bookings'),
+          API.get('/admin/reviews')
+        ]);
+
+        document.getElementById('admin-kpis').innerHTML = `
+          <div class="kpi-card"><div class="kpi-label">Total Users</div><div class="kpi-value">${stats.totalUsers}</div></div>
+          <div class="kpi-card warn"><div class="kpi-label">Pending Approvals</div><div class="kpi-value">${stats.pendingBusinesses}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Approved Businesses</div><div class="kpi-value">${stats.approvedBusinesses}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Destinations</div><div class="kpi-value">${stats.totalDestinations}</div></div>
+          <div class="kpi-card gold"><div class="kpi-label">Booking Value</div><div class="kpi-value">${UI.formatINR(stats.confirmedBookingValue)}</div></div>
+        `;
+
+        // Businesses
+        const bRoot = document.getElementById('tab-businesses');
+        bRoot.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Business</th><th>Owner</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+          ${businesses.map(b => `<tr>
+            <td><a href="business-detail.html?id=${b.id}"><strong>${UI.escapeHtml(b.name)} ↗</strong></a><div class="text-xs text-muted">${UI.escapeHtml(b.categoryName)}</div></td>
+            <td>${UI.escapeHtml(b.ownerName)}</td>
+            <td>${UI.escapeHtml(b.destinationName)}, ${UI.escapeHtml(b.district)}</td>
+            <td>${UI.statusBadge(b.approvalStatus)}</td>
+            <td><div class="action-group">
+              ${b.approvalStatus !== 'APPROVED' ? `<button class="btn btn-primary btn-sm" data-approve="${b.id}">Approve</button>` : ''}
+              ${b.approvalStatus !== 'REJECTED' ? `<button class="btn btn-danger btn-sm" data-reject="${b.id}">Reject</button>` : ''}
+            </div></td>
+          </tr>`).join('')}
+        </tbody></table></div>`;
+        bRoot.querySelectorAll('[data-approve]').forEach(btn => btn.addEventListener('click', async () => {
+          await API.patch(`/admin/businesses/${btn.dataset.approve}/approval`, { status: 'APPROVED', featured: true });
+          UI.toast('Business approved!', 'success'); loadAll();
+        }));
+        bRoot.querySelectorAll('[data-reject]').forEach(btn => btn.addEventListener('click', async () => {
+          const reason = prompt('Reason for rejection (required):');
+          if (!reason) return;
+          try {
+            await API.patch(`/admin/businesses/${btn.dataset.reject}/approval`, { status: 'REJECTED', rejectionReason: reason });
+            UI.toast('Business rejected.'); loadAll();
+          } catch (ex) { UI.toast(ex.message, 'error'); }
+        }));
+
+        // Users
+        const uRoot = document.getElementById('tab-users');
+        uRoot.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>
+          ${users.map(u => `<tr>
+            <td><strong>${UI.escapeHtml(u.fullName)}</strong></td>
+            <td>${UI.escapeHtml(u.email)}</td>
+            <td><span class="badge badge-forest">${UI.escapeHtml(u.role)}</span></td>
+            <td>${UI.statusBadge(u.active ? 'ACTIVE' : 'INACTIVE')}</td>
+            <td>${u.id === user.id ? '<span class="text-xs text-muted">You</span>' : `<button class="btn btn-sm ${u.active ? 'btn-danger' : 'btn-primary'}" data-toggle-u="${u.id}" data-active="${!u.active}">${u.active ? 'Deactivate' : 'Activate'}</button>`}</td>
+          </tr>`).join('')}
+        </tbody></table></div>`;
+        uRoot.querySelectorAll('[data-toggle-u]').forEach(btn => btn.addEventListener('click', async () => {
+          await API.patch(`/admin/users/${btn.dataset.toggleU}/status`, { active: btn.dataset.active === 'true' });
+          UI.toast('User status updated.', 'success'); loadAll();
+        }));
+
+        // Destinations
+        const dRoot = document.getElementById('tab-destinations');
+        dRoot.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Name</th><th>District</th><th>State</th><th>Category</th><th>Listings</th><th>Actions</th></tr></thead><tbody>
+          ${destinations.map(d => `<tr>
+            <td><strong>${UI.escapeHtml(d.name)}</strong> ${d.featured ? '<span class="badge badge-gold">Featured</span>' : ''}</td>
+            <td>${UI.escapeHtml(d.district)}</td>
+            <td>${UI.escapeHtml(d.state)}</td>
+            <td>${UI.escapeHtml(UI.categoryLabel(d.category))}</td>
+            <td>${d.businessCount}</td>
+            <td><div class="action-group">
+              <button class="btn btn-outline btn-sm" data-edit-d="${d.id}">Edit</button>
+              <button class="btn btn-danger btn-sm" data-del-d="${d.id}">Delete</button>
+            </div></td>
+          </tr>`).join('')}
+        </tbody></table></div>`;
+        dRoot.querySelectorAll('[data-edit-d]').forEach(btn => btn.addEventListener('click', async () => {
+          const d = await API.get(`/destinations/${btn.dataset.editD}`);
+          document.getElementById('dest-modal-title').textContent = 'Edit Destination';
+          document.getElementById('d-id').value = d.id;
+          document.getElementById('d-name').value = d.name;
+          document.getElementById('d-district').value = d.district;
+          document.getElementById('d-state').value = d.state;
+          document.getElementById('d-cat').value = d.category;
+          document.getElementById('d-loc').value = d.location;
+          document.getElementById('d-desc').value = d.description;
+          document.getElementById('d-time').value = d.bestTimeToVisit || '';
+          document.getElementById('d-img').value = d.imageUrl || '';
+          document.getElementById('d-attr').value = d.attractions || '';
+          document.getElementById('d-feat').checked = !!d.featured;
+          document.getElementById('dest-modal').classList.remove('hidden');
+        }));
+        dRoot.querySelectorAll('[data-del-d]').forEach(btn => btn.addEventListener('click', async () => {
+          if (!confirm('Delete this destination?')) return;
+          try { await API.del(`/destinations/${btn.dataset.delD}`); UI.toast('Destination deleted.'); loadAll(); }
+          catch (ex) { UI.toast(ex.message, 'error'); }
+        }));
+
+        // Categories
+        const cRoot = document.getElementById('tab-categories');
+        cRoot.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Name</th><th>Slug</th><th>Businesses</th><th>Actions</th></tr></thead><tbody>
+          ${categories.map(c => `<tr>
+            <td><strong>${UI.escapeHtml(c.name)}</strong><div class="text-xs text-muted">${UI.escapeHtml(c.description || '')}</div></td>
+            <td><code>${UI.escapeHtml(c.slug)}</code></td>
+            <td>${c.businessCount}</td>
+            <td><div class="action-group">
+              <button class="btn btn-outline btn-sm" data-edit-c="${c.id}" data-cname="${UI.escapeHtml(c.name)}" data-cdesc="${UI.escapeHtml(c.description || '')}" data-cicon="${UI.escapeHtml(c.iconName || 'compass')}">Edit</button>
+              <button class="btn btn-danger btn-sm" data-del-c="${c.id}">Delete</button>
+            </div></td>
+          </tr>`).join('')}
+        </tbody></table></div>`;
+        cRoot.querySelectorAll('[data-edit-c]').forEach(btn => btn.addEventListener('click', () => {
+          document.getElementById('cat-modal-title').textContent = 'Edit Category';
+          document.getElementById('c-id').value = btn.dataset.editC;
+          document.getElementById('c-name').value = btn.dataset.cname;
+          document.getElementById('c-desc').value = btn.dataset.cdesc;
+          document.getElementById('c-icon').value = btn.dataset.cicon;
+          document.getElementById('cat-modal').classList.remove('hidden');
+        }));
+        cRoot.querySelectorAll('[data-del-c]').forEach(btn => btn.addEventListener('click', async () => {
+          if (!confirm('Delete this category?')) return;
+          try { await API.del(`/admin/categories/${btn.dataset.delC}`); UI.toast('Category deleted.'); loadAll(); }
+          catch (ex) { UI.toast(ex.message, 'error'); }
+        }));
+
+        // Bookings
+        document.getElementById('tab-bookings').innerHTML = `<div class="table-wrap"><table><thead><tr><th>Ref</th><th>Tourist</th><th>Business</th><th>Date</th><th>Total</th><th>Status</th></tr></thead><tbody>
+          ${bookings.map(b => `<tr>
+            <td><code>${UI.escapeHtml(b.bookingReference)}</code></td>
+            <td>${UI.escapeHtml(b.touristName)}</td>
+            <td><strong>${UI.escapeHtml(b.businessName)}</strong><div class="text-xs text-muted">${UI.escapeHtml(b.serviceName)}</div></td>
+            <td>${UI.formatDate(b.bookingDate)}</td>
+            <td>${UI.formatINR(b.totalAmount)}</td>
+            <td>${UI.statusBadge(b.status)}</td>
+          </tr>`).join('')}
+        </tbody></table></div>`;
+
+        // Reviews
+        const rRoot = document.getElementById('tab-reviews');
+        rRoot.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Business</th><th>Tourist</th><th>Rating</th><th>Comment</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+          ${reviews.map(r => `<tr>
+            <td><strong>${UI.escapeHtml(r.businessName)}</strong></td>
+            <td>${UI.escapeHtml(r.touristName)}</td>
+            <td>${r.rating} / 5</td>
+            <td style="max-width:300px;">${UI.escapeHtml(r.comment)}</td>
+            <td>${UI.statusBadge(r.approved ? 'APPROVED' : 'INACTIVE')}</td>
+            <td><div class="action-group">
+              <button class="btn btn-outline btn-sm" data-mod-r="${r.id}" data-app="${!r.approved}">${r.approved ? 'Hide' : 'Show'}</button>
+              <button class="btn btn-danger btn-sm" data-del-r="${r.id}">Delete</button>
+            </div></td>
+          </tr>`).join('')}
+        </tbody></table></div>`;
+        rRoot.querySelectorAll('[data-mod-r]').forEach(btn => btn.addEventListener('click', async () => {
+          await API.patch(`/admin/reviews/${btn.dataset.modR}/moderation`, { approved: btn.dataset.app === 'true' });
+          UI.toast('Review moderation updated.'); loadAll();
+        }));
+        rRoot.querySelectorAll('[data-del-r]').forEach(btn => btn.addEventListener('click', async () => {
+          if (!confirm('Permanently delete this review?')) return;
+          await API.del(`/admin/reviews/${btn.dataset.delR}`);
+          UI.toast('Review deleted.'); loadAll();
+        }));
+      }
+
+      document.getElementById('add-dest-btn').addEventListener('click', () => {
+        document.getElementById('dest-modal-title').textContent = 'Add Destination';
+        document.getElementById('dest-form').reset();
+        document.getElementById('d-id').value = '';
+        document.getElementById('d-state').value = 'Karnataka';
+        document.getElementById('dest-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('dest-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const err = document.getElementById('dest-err');
+        err.classList.add('hidden');
+        const id = document.getElementById('d-id').value;
+        const payload = {
+          name: document.getElementById('d-name').value.trim(),
+          district: document.getElementById('d-district').value.trim(),
+          state: document.getElementById('d-state').value.trim() || 'Karnataka',
+          country: 'India',
+          category: document.getElementById('d-cat').value,
+          location: document.getElementById('d-loc').value.trim(),
+          description: document.getElementById('d-desc').value.trim(),
+          bestTimeToVisit: document.getElementById('d-time').value.trim(),
+          imageUrl: document.getElementById('d-img').value.trim(),
+          attractions: document.getElementById('d-attr').value.trim(),
+          featured: document.getElementById('d-feat').checked
+        };
+        try {
+          if (id) await API.put(`/destinations/${id}`, payload);
+          else await API.post('/destinations', payload);
+          document.getElementById('dest-modal').classList.add('hidden');
+          UI.toast('Destination saved!', 'success'); loadAll();
+        } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+      });
+
+      document.getElementById('add-cat-btn').addEventListener('click', () => {
+        document.getElementById('cat-modal-title').textContent = 'Add Business Category';
+        document.getElementById('cat-form').reset();
+        document.getElementById('c-id').value = '';
+        document.getElementById('cat-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('cat-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const err = document.getElementById('cat-err');
+        err.classList.add('hidden');
+        const id = document.getElementById('c-id').value;
+        const payload = {
+          name: document.getElementById('c-name').value.trim(),
+          description: document.getElementById('c-desc').value.trim(),
+          iconName: document.getElementById('c-icon').value
+        };
+        try {
+          if (id) await API.put(`/admin/categories/${id}`, payload);
+          else await API.post('/admin/categories', payload);
+          document.getElementById('cat-modal').classList.add('hidden');
+          UI.toast('Category saved!', 'success'); loadAll();
+        } catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+      });
+
+      await loadAll();
+    })();
+  </script>
+</body>
+</html>
